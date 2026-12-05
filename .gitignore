@@ -1,5 +1,7 @@
 node_modules/
 .next/
 .vercel/
+public/swagger/
+Round 1 Dev Assignment Text Analyzer App.pdf
 .env*
 !.env.example

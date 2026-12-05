@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/swagger-assets.js",
+    "prebuild": "node scripts/swagger-assets.js",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
