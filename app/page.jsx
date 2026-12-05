@@ -13,6 +13,7 @@ export default function Home() {
   const [message, setMessage] = useState('');
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState('Workspace');
   const dialog = useRef(null);
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -47,11 +48,12 @@ export default function Home() {
     if (error) { openAuth(); setAuthError(error.message); }
   }
   return <>
-    <header><div className="bar"><a className="brand" href="/"><span className="mark" aria-hidden="true">≋</span>Folio</a>
-      <div className="account"><a href="/docs">API docs ↗</a><button onClick={session ? logout : openAuth}>{session ? 'Sign out' : 'Sign in'}</button></div></div></header>
-    <Workspace key={session?.user.id ?? 'guest'} session={session} client={client} openAuth={openAuth}/>
-    <dialog ref={dialog} aria-labelledby="auth-title"><button className="close" aria-label="Close" onClick={() => dialog.current.close()}>×</button>
-      <h2 id="auth-title">{register ? 'Create an account' : 'Sign in to Folio'}</h2>
+    <a className="skip" href="#content">Skip to content</a>
+    <header className="mast"><div className="bar"><a className="brand" href="/" aria-label="Folio home"><span className="mark" aria-hidden="true"><i/><i/><i/></span>Folio</a>
+      <nav aria-label="Views">{['Workspace', 'History'].map(name => <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>{name}</button>)}</nav>
+      <div className="account"><a href="/docs">API docs <span aria-hidden="true">↗</span></a><button onClick={session ? logout : openAuth}>{session ? 'Sign out' : 'Sign in'}</button></div></div></header>
+    <Workspace key={session?.user.id ?? 'guest'} tab={tab} session={session} client={client} openAuth={openAuth}/>
+    <dialog ref={dialog} aria-labelledby="auth-title"><div className="dialog-head"><h2 id="auth-title">{register ? 'Create an account' : 'Sign in to Folio'}</h2><button className="close" aria-label="Close" onClick={() => dialog.current.close()}>×</button></div>
       <form onSubmit={authenticate}><label>Email<input name="email" type="email" autoComplete="email" required/></label>
       <label>Password<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 6 : 1} required/></label>
       {authError && <p role="alert">{authError}</p>}{message && <p role="status">{message}</p>}
@@ -61,8 +63,7 @@ export default function Home() {
   </>;
 }
 
-function Workspace({ session, client, openAuth }) {
-  const [tab, setTab] = useState('Workspace');
+function Workspace({ tab, session, client, openAuth }) {
   const [passages, setPassages] = useState(blank);
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,8 +74,9 @@ function Workspace({ session, client, openAuth }) {
   const resultBox = useRef(null);
   useEffect(() => { if (result) resultBox.current?.focus(); }, [result]);
   async function submit(event) {
-    event.preventDefault(); setAttempted(true); setError('');
+    event.preventDefault(); setError('');
     if (!session) { openAuth(); return; }
+    setAttempted(true);
     const issue = validate(passages);
     if (issue) { setError(issue); document.getElementById('passage-' + counts.findIndex(n => !validCount(n)))?.focus(); return; }
     setBusy(true);
@@ -84,22 +86,30 @@ function Workspace({ session, client, openAuth }) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  return <main><nav aria-label="Views">{['Workspace', 'History'].map(name => <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>{name}</button>)}</nav>
+  return <main id="content" className="shell">
     {tab === 'History' ? <History client={client} session={session} openAuth={openAuth}/> :
-      <><h1>Text analyzer<span>.</span></h1><p className="intro">Read ten passages together. Find the themes, tone, and takeaways they share.</p>
+      <><PageTitle title="Text analyzer" description="Find the themes, tone, and takeaways that connect your ten passages."/>
       <form className="desk" onSubmit={submit}>
-        <section className="paper"><div className="section-title"><h2>Source passages</h2><span>150–250 words each</span></div>
-          {passages.map((p, i) => <div className="entry" key={i}><div className="entry-head"><label htmlFor={'passage-' + i}>Passage {String(i + 1).padStart(2, '0')}</label><span id={'count-' + i} className={validCount(counts[i]) ? 'good' : ''}>{counts[i]} words</span></div>
+        <section className="paper sources"><div className="section-title"><h2>Source passages</h2><span>150–250 words each</span></div>
+          {passages.map((p, i) => <div className="entry" key={i} id={'entry-' + i}><div className="entry-head"><label htmlFor={'passage-' + i}>Passage {String(i + 1).padStart(2,'0')}</label><span id={'count-' + i} className={validCount(counts[i]) ? 'good' : ''}>{validCount(counts[i]) && '✓ '}{counts[i]} words</span></div>
           <textarea id={'passage-' + i} aria-describedby={'count-' + i} disabled={busy || !session} aria-invalid={(attempted || counts[i] > MAX_WORDS) && !validCount(counts[i])} maxLength={20000} placeholder="Write or paste your passage…" value={p} onChange={e => { setPassages(passages.map((old, n) => n === i ? e.target.value : old)); setError(''); setResult(null); }}/>
           {(attempted || counts[i] > MAX_WORDS) && !validCount(counts[i]) && <small>Enter 150–250 words for this passage.</small>}</div>)}
+        {session && !result && <button type="submit" className="end-action primary" disabled={busy}>{busy ? 'Analyzing…' : 'Analyze passages'}</button>}
         </section>
-        <aside><h2>Analysis</h2><p>One combined reading of all ten passages, in up to 100 words.</p>
-        <div className="meter" aria-hidden="true">{counts.map((c,i) => <i key={i} className={validCount(c) ? 'filled' : ''}/>)}</div><strong>{ready} of 10 passages ready</strong>
+        <aside className="analysis"><h2>Analysis</h2><p>One combined reading, in up to 100 words.</p>
+        <div className="progress-label"><strong>Passages ready</strong><span>{ready} / 10</span></div>
+        <div className="meter" aria-hidden="true">{counts.map((c,i) => <i key={i} className={validCount(c) ? 'filled' : ''}/>)}</div>
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary" disabled={busy || !!result}>{busy ? 'Analyzing…' : result ? 'Analysis saved' : !session ? 'Sign in to analyze' : 'Analyze passages →'}</button>
         {result && <section tabIndex={-1} ref={resultBox} className="result"><h3>Your analysis</h3><p>{result}</p><button type="button" onClick={() => { setPassages(blank()); setResult(null); setAttempted(false); window.scrollTo(0,0); }}>New submission</button></section>}
+        {session && <details className="jump"><summary>Jump to passage</summary><div>{counts.map((c,i)=><a key={i} href={'#entry-'+i} aria-label={'Go to passage '+(i+1)} onClick={e=>{e.preventDefault();document.getElementById('passage-'+i)?.focus();}}>{i+1}</a>)}</div></details>}
         </aside></form></>}
     </main>;
+}
+
+function PageTitle({ title, description }) {
+  return <div className="hero"><div><h1>{title}<span>.</span></h1><p>{description}</p></div>
+    <div className="books" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></div>;
 }
 
 async function api(client, options = {}, page = 0) {
@@ -125,11 +135,11 @@ function History({ client, session, openAuth }) {
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [client, session, page, retry]);
-  return <><h1>History<span>.</span></h1><p className="intro">Revisit your analyses and the passages behind them.</p>
-    <section className="paper history">{!session ? <p><button onClick={openAuth}>Sign in</button> to view your history.</p> :
+  return <><PageTitle title="History" description="Revisit your saved analyses and the passages behind them."/>
+    <section className="paper history"><h2>Saved analyses</h2>{!session ? <div className="empty"><p>Sign in to see your saved analyses.</p><button onClick={openAuth}>Sign in</button></div> :
     error ? <p role="alert">{error} <button onClick={() => setRetry(retry + 1)}>Retry</button></p> :
     !data ? <p role="status">Loading submissions…</p> : <>
-      {!data.items.length && <p>Your first saved analysis will appear here.</p>}
+      {!data.items.length && <div className="empty"><p>Your first saved analysis will appear here.</p></div>}
       {data.items.map(item => <article key={item.id}><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>
         <p>{item.analysis}</p><details><summary>Read 10 source passages</summary>{item.passages.map(p => <section key={p.position}><h3>Passage {p.position}</h3><p>{p.body}</p></section>)}</details></article>)}
       {(page > 0 || data.hasMore) && <div className="pager"><button disabled={!page} onClick={() => setPage(page - 1)}>Previous</button><button disabled={!data.hasMore} onClick={() => setPage(page + 1)}>Next</button></div>}

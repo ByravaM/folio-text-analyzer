@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import Script from 'next/script';
 import { createClient } from '@supabase/supabase-js';
 
@@ -20,6 +20,7 @@ export default function Docs() {
       }
     });
   }
-  return <><link rel="stylesheet" href="/swagger/swagger-ui.css"/><main><p><a href="/">← Back to Folio</a></p><div id="swagger"/></main>
+  return <><link rel="stylesheet" href="/swagger/swagger-ui.css"/><main className="docs"><p><a href="/">← Back to Folio</a></p><div id="swagger"/></main>
     <Script src="/swagger/swagger-ui-bundle.js" onReady={initialize}/></>;
 }
+

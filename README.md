@@ -12,6 +12,7 @@ Folio reads ten passages together and saves one short analysis of their themes, 
 ## Run and verify
 
 - `npm test` checks input boundaries and the enforced output limit.
+- Run `npx playwright install` once, then `npm run test:browser` to check layout and navigation in Chromium, Firefox, and WebKit. Set `FOLIO_TEST_URL` to the running app, or start it on port 3125. The signed-in test also needs `FOLIO_TEST_EMAIL` and `FOLIO_TEST_PASSWORD` for a dedicated account and makes one AI request.
 - `npm run build` builds the production app. `npm start` serves it.
 - Open `/docs` for interactive Swagger UI or `/api/openapi` for the specification. Sign in on the workspace to try protected submissions requests in Swagger.
 - To deploy on Vercel, import this repository using the Next.js preset, configure all five environment variables, and deploy. Redeploy after changing public environment variables.
