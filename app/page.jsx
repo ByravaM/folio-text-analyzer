@@ -51,7 +51,7 @@ export default function Home() {
     <a className="skip" href="#content">Skip to content</a>
     <header className="mast"><div className="bar"><a className="brand" href="/" aria-label="Folio home"><span className="mark" aria-hidden="true"><i/><i/><i/></span>Folio</a>
       <nav aria-label="Views">{['Workspace', 'History'].map(name => <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>{name}</button>)}</nav>
-      <div className="account"><a href="/docs">API docs <span aria-hidden="true">↗</span></a><button onClick={session ? logout : openAuth}>{session ? 'Sign out' : 'Sign in'}</button></div></div></header>
+      <div className="account"><button onClick={session ? logout : openAuth}>{session ? 'Sign out' : 'Sign in'}</button></div></div></header>
     <Workspace key={session?.user.id ?? 'guest'} tab={tab} session={session} client={client} openAuth={openAuth}/>
     <dialog ref={dialog} aria-labelledby="auth-title"><div className="dialog-head"><h2 id="auth-title">{register ? 'Create an account' : 'Sign in to Folio'}</h2><button className="close" aria-label="Close" onClick={() => dialog.current.close()}>×</button></div>
       <form onSubmit={authenticate}><label>Email<input name="email" type="email" autoComplete="email" required/></label>
