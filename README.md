@@ -4,9 +4,9 @@ Folio reads ten passages together and returns one AI analysis covering their sha
 
 ## How to use Folio
 
-1. Enter **10 passages**, with **150–250 words** in each. The editor counts words as you type.
-2. Run one free analysis as a guest. You can read the result on the page.
-3. Sign in to run more analyses. The **History** tab shows analyses and source passages saved while you were signed in.
+1. Sign in or create an account.
+2. Enter **10 passages**, with **150–250 words** in each. The editor counts words as you type.
+3. Run the analysis. The **History** tab shows your saved analyses and source passages.
 
 ## Run it locally
 
@@ -20,10 +20,7 @@ npm ci
 
 ### 2. Set up the database
 
-In the Supabase SQL editor, run these migrations in order.
-
-1. [Create submissions, passages, and access policies](supabase/migrations/001_reading_room.sql)
-2. [Create guest trial tracking](supabase/migrations/002_guest_trials.sql)
+In the Supabase SQL editor, run the [migration for submissions, passages, and access policies](supabase/migrations/001_reading_room.sql).
 
 In Supabase Auth, set the **Site URL** to the app’s URL. Use `http://localhost:3000` for local development. If you keep email verification enabled for public signup, configure an SMTP provider in Supabase.
 
@@ -59,8 +56,7 @@ Open [localhost:3000](http://localhost:3000).
 
 For browser tests, install the test browsers with `npx playwright install`. Start Folio with `npm run dev -- --port 3125` in another terminal, or set `FOLIO_TEST_URL` to an already running instance.
 
-- Set `FOLIO_TEST_GUEST=1` to test a real guest analysis and confirm that sign-in is required afterward.
-- Set `FOLIO_TEST_EMAIL` and `FOLIO_TEST_PASSWORD` for a dedicated test account to check sign-in, AI analysis, saved history, and sign-out. Each enabled analysis flow calls Gemini once.
+Set `FOLIO_TEST_EMAIL` and `FOLIO_TEST_PASSWORD` for a dedicated test account to check sign-in, AI analysis, saved history, and sign-out. This flow calls Gemini once.
 
 ## How it’s built
 
@@ -72,4 +68,4 @@ For browser tests, install the test browsers with `npx playwright install`. Star
 ## Assumptions
 
 1. Words are separated by whitespace. The 150–250 word range includes both endpoints.
-2. Each browser gets one completed guest analysis with cookies enabled, subject to a shared network limit. Guest results appear on the page and signed-in results are saved to history.
+2. Users must sign in before requesting an analysis. Completed analyses are saved to their account history.

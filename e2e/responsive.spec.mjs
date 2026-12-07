@@ -29,7 +29,7 @@ test('workspace, sign-in, registration and history fit the viewport', async ({ p
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
     await checkLayout(page, ['.brand,.bar nav,.account', '.account > *', '.bar nav button', '.hero > *', '.desk > *', '.entry-head > *', '.section-title > *']);
-    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await page.getByRole('button',{name:'Sign in to analyze'}).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button',{name:/Create an account/}).click();
@@ -53,31 +53,13 @@ test('interactive API documentation opens on narrow screens', async ({page})=>{
   await checkLayout(page,[]);
 });
 
-const samplePassages = ['gardening','painting','poetry','music','writing','dance','cooking','reading','repair','photography']
-  .map(topic => ('The library held a workshop about ' + topic + '. Neighbors shared tools and encouraged learners to keep practicing at home. ').repeat(9).trim());
-
-test('a fresh browser can analyze once and then requires sign-in', async ({ page }, info) => {
-  test.skip(info.project.name !== 'chromium' || process.env.FOLIO_TEST_GUEST !== '1',
-    'Runs once against the configured guest trial and analysis provider.');
-  await page.setViewportSize({width:390,height:844});
+test('signed-out visitors cannot start an analysis', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.analysis').getByRole('button',{name:'Run free analysis'}).click();
-  await expect(page.locator('#passage-0')).toBeFocused();
-  for (const [i, passage] of samplePassages.entries()) await page.locator('#passage-' + i).fill(passage);
-  await page.locator('.end-action').click();
-  const analysis = page.locator('.result p').first();
-  await expect(analysis).toHaveText(/\S/,{timeout:60000});
-  expect((await analysis.innerText()).trim().split(/\s+/).length).toBeLessThanOrEqual(100);
-  await checkLayout(page,['.desk > *','.analysis > .result,.analysis > .primary']);
-
-  const retry = await page.request.post('/api/submissions', { data: { passages: samplePassages } });
-  expect(retry.status()).toBe(401);
-  expect((await retry.json()).code).toBe('trial_used');
-  expect((await page.request.get('/api/submissions')).status()).toBe(401);
-  await page.reload();
-  await expect(page.locator('#passage-0')).toBeDisabled();
-  await page.getByRole('button',{name:'Sign in to analyze'}).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('.sources textarea').first()).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Sign in to analyze' })).toBeVisible();
+  const passages = Array(10).fill('reading '.repeat(150).trim());
+  const response = await page.request.post('/api/submissions', { data: { passages } });
+  expect(response.status()).toBe(401);
 });
 
 test('sign in, submit ten passages, retrieve the analysis and sign out', async ({page}, info) => {
@@ -93,7 +75,8 @@ test('sign in, submit ten passages, retrieve the analysis and sign out', async (
   await expect(dialog).toBeHidden();
   await page.locator('.analysis .primary').click();
   await expect(page.locator('#passage-0')).toBeFocused();
-  const passages = samplePassages;
+  const passages = ['gardening','painting','poetry','music','writing','dance','cooking','reading','repair','photography']
+    .map(topic => ('The library held a workshop about ' + topic + '. Neighbors shared tools and encouraged learners to keep practicing at home. ').repeat(9).trim());
   for (const [i, passage] of passages.entries()) await page.locator('#passage-' + i).fill(passage);
   await expect(page.locator('.progress-label')).toContainText('10 / 10');
   await page.locator('.end-action').click();

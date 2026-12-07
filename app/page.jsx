@@ -69,37 +69,21 @@ function Workspace({ tab, session, client, openAuth }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
-  const [trial, setTrial] = useState('loading');
   const counts = passages.map(p => words(p).length);
   const ready = counts.filter(validCount).length;
-  const canAnalyze = !!session || trial === 'available';
-  const action = busy ? 'Analyzing…' : session ? 'Analyze passages' : 'Run free analysis';
   const resultBox = useRef(null);
-  useEffect(() => {
-    if (session) return;
-    const controller = new AbortController();
-    fetch('/api/guest-trial', { signal: controller.signal }).then(async response => {
-      if (!response.ok) throw new Error();
-      setTrial((await response.json()).available ? 'available' : 'used');
-    }).catch(() => { if (!controller.signal.aborted) setTrial('unavailable'); });
-    return () => controller.abort();
-  }, [session]);
   useEffect(() => { if (result) resultBox.current?.focus(); }, [result]);
   async function submit(event) {
     event.preventDefault(); setError('');
-    if (!canAnalyze || busy || result) return;
+    if (!session) { openAuth(); return; }
     setAttempted(true);
     const issue = validate(passages);
     if (issue) { setError(issue); document.getElementById('passage-' + counts.findIndex(n => !validCount(n)))?.focus(); return; }
     setBusy(true);
     try {
-      const data = await api(session ? client : null, { method: 'POST', body: JSON.stringify({ passages }) });
+      const data = await api(client, { method: 'POST', body: JSON.stringify({ passages }) });
       setResult(data.analysis);
-      if (!session) setTrial('used');
-    } catch (e) {
-      if (e.code === 'trial_used') setTrial('used');
-      setError(e.message);
-    }
+    } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
   return <main id="content" className="shell">
@@ -108,19 +92,17 @@ function Workspace({ tab, session, client, openAuth }) {
       <form className="desk" onSubmit={submit}>
         <section className="paper sources"><div className="section-title"><h2>Source passages</h2><span>150–250 words each</span></div>
           {passages.map((p, i) => <div className="entry" key={i} id={'entry-' + i}><div className="entry-head"><label htmlFor={'passage-' + i}>Passage {String(i + 1).padStart(2,'0')}</label><span id={'count-' + i} className={validCount(counts[i]) ? 'good' : ''}>{validCount(counts[i]) && '✓ '}{counts[i]} words</span></div>
-          <textarea id={'passage-' + i} aria-describedby={'count-' + i} disabled={busy || !canAnalyze} aria-invalid={(attempted || counts[i] > MAX_WORDS) && !validCount(counts[i])} maxLength={20000} placeholder="Write or paste your passage…" value={p} onChange={e => { setPassages(passages.map((old, n) => n === i ? e.target.value : old)); setError(''); setResult(null); }}/>
+          <textarea id={'passage-' + i} aria-describedby={'count-' + i} disabled={busy || !session} aria-invalid={(attempted || counts[i] > MAX_WORDS) && !validCount(counts[i])} maxLength={20000} placeholder="Write or paste your passage…" value={p} onChange={e => { setPassages(passages.map((old, n) => n === i ? e.target.value : old)); setError(''); setResult(null); }}/>
           {(attempted || counts[i] > MAX_WORDS) && !validCount(counts[i]) && <small>Enter 150–250 words for this passage.</small>}</div>)}
-        {canAnalyze && !result && <button type="submit" className="end-action primary" disabled={busy}>{action}</button>}
+        {session && !result && <button type="submit" className="end-action primary" disabled={busy}>{busy ? 'Analyzing…' : 'Analyze passages'}</button>}
         </section>
-        <aside className="analysis"><h2>Analysis</h2><p>{session ? 'One combined reading, in up to 100 words.' : trial === 'available' ? 'Try one free analysis. Sign in for more and to save future results.' : trial === 'loading' ? 'Checking free analysis availability…' : trial === 'unavailable' ? 'Free analysis is temporarily unavailable. You can still sign in.' : 'Sign in to run more analyses and save future results.'}</p>
+        <aside className="analysis"><h2>Analysis</h2><p>One combined reading, in up to 100 words.</p>
         <div className="progress-label"><strong>Passages ready</strong><span>{ready} / 10</span></div>
         <div className="meter" aria-hidden="true">{counts.map((c,i) => <i key={i} className={validCount(c) ? 'filled' : ''}/>)}</div>
         {error && <p role="alert">{error}</p>}
-        {canAnalyze && !result && <button type="submit" className="primary" disabled={busy}>{action}</button>}
-        {result && <section tabIndex={-1} ref={resultBox} className="result"><h3>Your analysis</h3><p>{result}</p>
-          {session ? <button type="button" onClick={() => { setPassages(blank()); setResult(null); setAttempted(false); window.scrollTo(0,0); }}>New submission</button> : <p>Guest results are available on this page.</p>}</section>}
-        {!session && (trial === 'used' || trial === 'unavailable') && <button type="button" className="primary" onClick={openAuth}>Sign in to analyze</button>}
-        {canAnalyze && <details className="jump"><summary>Jump to passage</summary><div>{counts.map((c,i)=><a key={i} href={'#entry-'+i} aria-label={'Go to passage '+(i+1)} onClick={e=>{e.preventDefault();document.getElementById('passage-'+i)?.focus();}}>{i+1}</a>)}</div></details>}
+        <button type="submit" className="primary" disabled={busy || !!result}>{busy ? 'Analyzing…' : result ? 'Analysis saved' : !session ? 'Sign in to analyze' : 'Analyze passages →'}</button>
+        {result && <section tabIndex={-1} ref={resultBox} className="result"><h3>Your analysis</h3><p>{result}</p><button type="button" onClick={() => { setPassages(blank()); setResult(null); setAttempted(false); window.scrollTo(0,0); }}>New submission</button></section>}
+        {session && <details className="jump"><summary>Jump to passage</summary><div>{counts.map((c,i)=><a key={i} href={'#entry-'+i} aria-label={'Go to passage '+(i+1)} onClick={e=>{e.preventDefault();document.getElementById('passage-'+i)?.focus();}}>{i+1}</a>)}</div></details>}
         </aside></form></>}
     </main>;
 }
@@ -131,12 +113,12 @@ function PageTitle({ title, description }) {
 }
 
 async function api(client, options = {}, page = 0) {
-  const session = client ? (await client.auth.getSession()).data.session : null;
+  const { data } = await client.auth.getSession();
   const response = await fetch('/api/submissions?page=' + page, { ...options, headers: {
-    'Content-Type': 'application/json', ...(client && { Authorization: 'Bearer ' + (session?.access_token ?? '') })
+    'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token ?? '')
   } });
   const body = await response.json();
-  if (!response.ok) throw Object.assign(new Error(body.error || 'Request failed. Try again.'), { code: body.code });
+  if (!response.ok) throw new Error(body.error || 'Request failed. Try again.');
   return body;
 }
 
