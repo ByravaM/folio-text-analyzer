@@ -5,7 +5,7 @@ Folio reads ten passages together and saves one short analysis of their themes, 
 ## Local setup
 
 1. Install Node.js 24 and run `npm ci`.
-2. Create a Supabase project with email/password authentication. Run [the migration](supabase/migrations/001_reading_room.sql) in the project's SQL editor. Set the Auth Site URL to your app's origin for confirmation links.
+2. Create a Supabase project with email/password authentication. Run the [SQL migrations](supabase/migrations) in filename order in the project's SQL editor. Set the Auth Site URL to your app's origin for confirmation links.
 3. Copy `.env.example` to `.env.local`. Set the project URL and publishable key from Supabase. Set `SUPABASE_SECRET_KEY` to the server-side project secret. Set `GEMINI_API_KEY` and `GEMINI_MODEL` to your Google AI Studio key and a text model available to that project's free tier.
 4. Run `npm run dev` and open http://localhost:3000. Create an account, confirm your email if prompted, and sign in.
 
@@ -24,4 +24,4 @@ Supabase Auth manages passwords. One user owns many submissions. Each submission
 ## Assumptions
 
 1. A word is a nonempty token separated by whitespace. Both 150 and 250 are accepted.
-2. History contains completed analyses. A failed AI request keeps the passages in the editor for retry.
+2. The guest trial allows one completed analysis per browser with cookies enabled, with an additional shared network limit. Guests see the result on the page, and signed-in analyses appear in history.
